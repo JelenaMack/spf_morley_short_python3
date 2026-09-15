@@ -146,6 +146,7 @@ def export_dataset(data, filename, header):
     """ Exports dataset to CSV file with given header. Was 'wb' only, which
         is Python-2-only for the csv module and raises under Python 3
         (bytes vs str); opens in the mode each interpreter needs. """
+    # filename = "time_data/"+filename
     mode = 'wb' if sys.version_info[0] < 3 else 'w'
     kwargs = {} if sys.version_info[0] < 3 else {'newline': ''}
     with open(filename, mode, **kwargs) as csvfile:
@@ -545,26 +546,27 @@ def minimal_pair_time_trials_over_n(channel, n_values, kwargs_from_n=None,
                 ts.append(xz_info['mean'])
             # else: every rep for this pattern timed out -- excluded below
             # rather than injecting a NaN into the average.
-        psi.heralded_loss = []
-        t_av = float(np.mean(ts)) if ts else float('nan')
-        t_std = float(np.std(ts)) if ts else float('nan')
-        datum = [n, t_av, t_std]
-        data.append(datum)
-        metadata.append([n, n_patterns, len(patterns), n_empty,
-                         n_xz_timeouts, xz_reps, total_xz_calls, reused])
-        print('n=%d: min_pair_XZ_list_creation_time=%s (+/- %s)%s'
-             % (n, _fmt_t(t_av), _fmt_t(t_std),
-                ' [%d/%d patterns had a timed-out rep]'
-                % (n_xz_timeouts, len(patterns)) if n_xz_timeouts else ''))
-    if filename:
-        export_dataset(data, filename,
-                       ['n', 'min_pair_XZ_list_creation_time_av',
-                        'min_pair_XZ_list_creation_time_std'])
-    if metadata_filename:
-        export_dataset(metadata, metadata_filename,
-                       ['n', 'n_patterns_requested', 'n_patterns_used',
-                        'n_empty', 'n_xz_timeouts', 'xz_reps',
-                        'total_xz_calls', 'reused_psi'])
+            psi.heralded_loss = []
+            # t_av = float((ts)) if ts else float('nan')
+            # t_std = float((ts)) if ts else float('nan')
+            # datum = [n, t_av, t_std]
+            datum = [n, ts]
+            data.append(datum)
+            metadata.append([n, n_patterns, len(patterns), n_empty,
+                            n_xz_timeouts, xz_reps, total_xz_calls, reused])
+            # print('n=%d: min_pair_XZ_list_creation_time=%s (+/- %s)%s'
+            #     % (n, _fmt_t(t_av), _fmt_t(t_std),
+            #         ' [%d/%d patterns had a timed-out rep]'
+            #         % (n_xz_timeouts, len(patterns)) if n_xz_timeouts else ''))
+            if filename:
+                export_dataset(data, filename,
+                            ['n', 'min_pair_XZ_list_creation_time_av',
+                                'min_pair_XZ_list_creation_time_std'])
+            if metadata_filename:
+                export_dataset(metadata, metadata_filename,
+                            ['n', 'n_patterns_requested', 'n_patterns_used',
+                                'n_empty', 'n_xz_timeouts', 'xz_reps',
+                                'total_xz_calls', 'reused_psi'])
     return data, metadata
 
 
@@ -577,14 +579,14 @@ def channel_build_time_trial_scan(channel, variables, consts, mc_reps,
     print(variables)
     var_names = list(variables.keys())
     var_mesh = list(it.product(*variables.values()))
-    for var_set in tqdm(var_mesh):
+    for var_set in var_mesh:
         kwargs = dict(zip(var_names, var_set))
         kwargs.update(consts)
         build_t_av, build_t_std, xz_t_av, xz_t_std = \
             channel_build_time_trial_mc(channel, kwargs, mc_reps)
         datum = list(var_set) + [build_t_av, build_t_std, xz_t_av, xz_t_std]
         data.append(datum)
-        tqdm.write(str(datum))
+        # tqdm.write(str(datum))
     if filename:
         header = var_names + \
             ['stabiliser_build_t_av', 'stabiliser_build_t_std', 'XZ_list_creation_time_av',
@@ -626,6 +628,7 @@ def run_from_params(params):
         produced the rest (so results and configuration stay next to each
         other on disk).
     """
+    time_str = ts.strftime("%H%M%S")
     global BUILD_TIMEOUT, XZ_LIST_CREATION_TIMEOUT
     BUILD_TIMEOUT = params['build_timeout']
     XZ_LIST_CREATION_TIMEOUT = params['xz_list_creation_timeout']
@@ -646,7 +649,7 @@ def run_from_params(params):
             channel, params['n_values'], kwargs_from_n,
             xz_reps=params['xz_reps'], max_weight=params['max_weight'],
             filename=params['filename_templates']['build_and_xz_time']
-                .format(tag=tag))
+                .format(tag=tag, time_str = time_str))
 
         print('=== %s: minimal (X,Z) pair over %d unique loss patterns '
              '(reusing built instances) ===' % (tag, params['n_patterns']))
@@ -656,18 +659,27 @@ def run_from_params(params):
             n_patterns=params['n_patterns'], max_weight=params['max_weight'],
             seed=params['seed'], xz_reps=params['xz_reps'],
             filename=params['filename_templates']['min_pair_time']
-                .format(tag=tag),
+                .format(tag=tag, time_str = time_str),
             metadata_filename=params['filename_templates']['min_pair_meta']
-                .format(tag=tag),
+                .format(tag=tag, time_str = time_str),
             pattern_filename_from_n=lambda n, _t=tag:
                 params['filename_templates']['loss_patterns']
-                .format(tag=_t, n=n))
+                .format(tag=_t, n=n, time_str = time_str))
 
-    export_params(params, params['params_filename'])
+    export_params(params, params['params_filename'].format(time_str = time_str))
 
 
 if __name__ == '__main__':
-    n_values = [2, 3]
+    import pandas as pd
+    from pathlib import Path
+
+    ts = pd.Timestamp.now(tz="Europe/Stockholm")
+    date_str = ts.strftime("%Y-%m-%d")
+    base_dir = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
+    data_directory = base_dir / "time_data" / f"{date_str}"
+    data_directory.mkdir(parents=True, exist_ok=True)
+
+    n_values = [2,]
 
     # (tag, channel_name, kwargs_from_n formula, input_qubit) -- the formula
     # is evaluated once, right here, into a plain {n: kwargs} dict per
@@ -675,18 +687,18 @@ if __name__ == '__main__':
     family_specs = [
         ('crazy', 'CrazyGraphChannel',
          lambda n: {'width': n, 'length': n}, 0),
-        ('square', 'SquareLatticeChannel',
-         lambda n: {'width': n, 'length': n}, 0),
-        ('hex', 'HexagonalLatticeChannel',
-         lambda n: {'width': n, 'length': n}, 0),
+        # ('square', 'SquareLatticeChannel',
+        #  lambda n: {'width': n, 'length': n}, 0),
+        # ('hex', 'HexagonalLatticeChannel',
+        #  lambda n: {'width': n, 'length': n}, 0),
         ('tri', 'TriangularLatticeChannel',
          lambda n: {'width': n, 'length': n}, 0),
-        ('tree', 'TreeToTreeChannel',
-         lambda n: {'branches': 2, 'depth': n}, 0),
+        # ('tree', 'TreeToTreeChannel',
+        #  lambda n: {'branches': 2, 'depth': n}, 0),
     ]
 
     params = {
-        'build_timeout': 600,    # seconds; None disables the cap
+        'build_timeout': 6000,    # seconds; None disables the cap
         'xz_list_creation_timeout': None,  # seconds; None disables the cap
         'mc_reps': 1,            # only exercised as a fallback in
                                  # build_and_xz_time_trials_over_n; unused
@@ -697,7 +709,7 @@ if __name__ == '__main__':
                                  # loss pattern
         'max_weight': 0,         # 0 -> full search; e.g. 3 caps for larger n
         'seed': 0,               # seed for unique-loss-pattern sampling
-        'n_patterns': 1000,      # unique loss patterns sampled per n (capped
+        'n_patterns': 10,      # unique loss patterns sampled per n (capped
                                  # if fewer than 1000 exist for a given n)
         'n_values': n_values,
         'families': [
@@ -710,12 +722,12 @@ if __name__ == '__main__':
             for tag, channel_name, kwargs_from_n, input_qubit in family_specs
         ],
         'filename_templates': {
-            'build_and_xz_time': '{tag}_build_and_xz_time.csv', #stabiliser build time + xz_creation_time
-            'min_pair_time': '{tag}_min_pair_time.csv', #iterations, average time to find minimum
-            'min_pair_meta': '{tag}_min_pair_meta.csv', 
-            'loss_patterns': '{tag}_loss_patterns_n{n}.csv',
+            'build_and_xz_time': str(data_directory)+'/{time_str}_{tag}_build_and_xz_time.csv',
+            'min_pair_time': str(data_directory)+'/{time_str}_{tag}_min_pair_time.csv',
+            'min_pair_meta': str(data_directory)+'/{time_str}_{tag}_min_pair_meta.csv',
+            'loss_patterns': str(data_directory)+'/{time_str}_{tag}_loss_patterns_n{n}.csv',
         },
-        'params_filename': 'run_params.json',
+        'params_filename': str(data_directory)+'/{time_str}_run_params.json',
     }
 
     run_from_params(params)

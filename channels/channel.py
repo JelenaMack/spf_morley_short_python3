@@ -7,7 +7,7 @@ import numpy as np
 import itertools as it
 from pprint import pprint
 from copy import deepcopy
-from tqdm import tqdm
+# from tqdm import tqdm
 from functools import reduce
 from collections import defaultdict
 # Import local modules
@@ -145,7 +145,7 @@ class Channel:
         combo_stabs = list(zip(self.gen_combos, self.combo_stabs))
         useful_stabs, useless_stabs = \
             self._find_useful_stab_combos(combo_stabs, join)
-        for combo, stab in tqdm(useless_stabs):
+        for combo, stab in (useless_stabs):
             self.gen_combos.remove(combo)
             self.combo_stabs.remove(stab)
 
@@ -156,7 +156,7 @@ class Channel:
         If not join: useful => all stab combos with supp on input OR output
         """
         useful_stabs, useless_stabs = [], []
-        for combo, stab in tqdm(combo_stabs):
+        for combo, stab in (combo_stabs):
             # Checks stab combo supp overlap with inputs and outputs. If no
             # ouputs or inputs defined, ignores (i.e. sets overlap as True)
             i_supp = any(op for qubit, op in zip(self.qubits, stab[1])
@@ -321,7 +321,7 @@ class Channel:
         combo_stabs = combo_stabs if combo_stabs is not None else \
             [(i, c, s) for i, (c, s)
              in enumerate(zip(self.gen_combos, self.combo_stabs))]
-        for i, combo, stab in tqdm(combo_stabs):
+        for i, combo, stab in (combo_stabs):
             non_trivial, s = \
                 self._is_non_trivial_combo_internal(combo,
                                                     test_combos=test_combos)
@@ -429,7 +429,7 @@ class Channel:
         # Adds new stabilizer combinations
         added_combo_stabs = []
         # print "Adding new stabilizer combos..."
-        for new_combo in tqdm(new_combos):
+        for new_combo in (new_combos):
             new_stab = self._stab_from_combo(new_combo)
             if not any(is_trivial_partition(new_stab, stab)
                        for i, combo, stab in supp_hold_combos):
