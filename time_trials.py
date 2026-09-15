@@ -667,7 +667,7 @@ def run_from_params(params):
 
 
 if __name__ == '__main__':
-    n_values = [2, 3, 4]
+    n_values = [2, 3]
 
     # (tag, channel_name, kwargs_from_n formula, input_qubit) -- the formula
     # is evaluated once, right here, into a plain {n: kwargs} dict per
@@ -710,9 +710,9 @@ if __name__ == '__main__':
             for tag, channel_name, kwargs_from_n, input_qubit in family_specs
         ],
         'filename_templates': {
-            'build_and_xz_time': '{tag}_build_and_xz_time.csv',
-            'min_pair_time': '{tag}_min_pair_time.csv',
-            'min_pair_meta': '{tag}_min_pair_meta.csv',
+            'build_and_xz_time': '{tag}_build_and_xz_time.csv', #stabiliser build time + xz_creation_time
+            'min_pair_time': '{tag}_min_pair_time.csv', #iterations, average time to find minimum
+            'min_pair_meta': '{tag}_min_pair_meta.csv', 
             'loss_patterns': '{tag}_loss_patterns_n{n}.csv',
         },
         'params_filename': 'run_params.json',
