@@ -539,7 +539,7 @@ class Channel:
             if all(i == j for i, j in zip(gen[1], self.Z_op[1]) if i != 0):
                 self.Z_op = stab_multiply(gen, self.Z_op)
 
-    @_verbose
+    #@_verbose
     # @_test(print_stabs=True, join=True, exit=False)
     def pauli_measurement(self, qubit, basis, forget=True, max_detrivs=10):
         # print "Measuring qubit %s in basis %d" % (str(qubit), basis)

@@ -587,7 +587,7 @@ if __name__ == '__main__':
     data_directory = base_dir / "time_data" / f"{date_str}"
     data_directory.mkdir(parents=True, exist_ok=True)
 
-    n_values = [2,3,4]
+    n_values = [2,3,4,5,6]
 
     # (tag, channel_name, kwargs_from_n formula, input_qubit) -- the formula
     # is evaluated once, right here, into a plain {n: kwargs} dict per
@@ -609,9 +609,7 @@ if __name__ == '__main__':
         'build_timeout': 6000,    # seconds; None disables the cap
         'xz_reps':1,
         'xz_list_creation_timeout': None,  # seconds; None disables the cap
-        'mc_reps': 1,            # only exercised as a fallback in
-                                 # build_and_xz_time_trials_over_n; unused
-                                 # in the normal path this script takes
+        'mc_reps': 1,             
         'workers': 1,            # only used together with mc_reps > 1 above
         'max_weight': None,         # None -> full search; e.g. 3 caps for larger n
         'seed': 0,               # seed for unique-loss-pattern sampling
@@ -637,3 +635,6 @@ if __name__ == '__main__':
     }
 
     run_from_params(params)
+
+
+ 
