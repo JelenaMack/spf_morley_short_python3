@@ -62,7 +62,11 @@ from channels.square_lattice import SquareLatticeChannel
 from channels.hex_lattice import HexagonalLatticeChannel
 from channels.tri_lattice import TriangularLatticeChannel
 from channels.tree_to_tree import TreeToTreeChannel
-
+import inspect
+ 
+Channel = CrazyGraphChannel.__mro__[1]          # the base class actually in use
+print(inspect.getfile(Channel))                 # which channel.py got loaded
+print(hasattr(Channel.act_CZ, '__wrapped__'))
 # Name -> class lookup, so a params dict can reference a channel by a plain
 # (JSON-serialisable) string instead of the class object itself.
 CHANNEL_REGISTRY = {
@@ -529,6 +533,14 @@ def run_from_params(params):
     global BUILD_TIMEOUT, XZ_LIST_CREATION_TIMEOUT
     BUILD_TIMEOUT = params['build_timeout']
     XZ_LIST_CREATION_TIMEOUT = params['xz_list_creation_timeout']
+
+    # Warm-up: pay imports/ first-call overhead on an untimed build
+    #this is an attempt to make the time it takes to construct 2x2 faster. 
+    #Maybe it has smth to do with processes starting on the computer
+    
+    _psi = CrazyGraphChannel(2, 2)
+    _psi.get_mnt_patterns()
+    del _psi
 
     for family in params['families']:
         tag = family['tag']
