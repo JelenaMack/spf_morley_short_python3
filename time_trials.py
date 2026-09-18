@@ -287,7 +287,7 @@ def build_and_xz_time_trials_over_n(channel, n_values, kwargs_from_n,
             #     ' [%d/%d XZ reps timed out]' % (n_xz_timeouts, xz_reps)
             #     if n_xz_timeouts else ''))
 
-        xz_lists.append(xz_info['patterns']) #appending the list of all possible (X,Z pairs)
+        xz_lists.append((xz_info['patterns'], xz_info['key'])) #appending the list of all possible (X,Z pairs)
 
 
         if filename:
@@ -417,24 +417,21 @@ def save_loss_patterns(patterns, filename):
     # export_dataset(map_rows, map_filename,
     #                ['native_qubit_label', 'canonical_index'])
 
-def search_for_mnt_pattern_for_given_loss(loss_pattern,mnt_patterns,max_weight=None):
-
-    if max_weight==None:
-        max_weight= max(mnt_patterns) #maximum weight that is given in mnt_patterns. Note that mnt_patterns is a dictionary
-        #where the keys are the support sizes.
-    L = set(loss_pattern)
-
-    result = None
+def search_for_mnt_pattern_for_given_loss(loss_pattern, mnt_patterns,
+                                          qubit_key, max_weight=None):
+    if max_weight is None:
+        max_weight = max(mnt_patterns)
+    # Patterns are Pauli ints indexed by qubit_key, so map lost qubit
+    # labels to positions and require identity (0) there.
+    lost_idx = [qubit_key.index(q) for q in loss_pattern if q in qubit_key]
 
     for key in sorted(mnt_patterns):
         if key > max_weight:
             break
-
         for pattern in mnt_patterns[key]:
-            if not L.intersection(pattern):
+            if all(pattern[i] == 0 for i in lost_idx):
                 return [key, pattern]
-
-    return result
+    return None
 
 
 
@@ -456,53 +453,54 @@ def dict_to_csv(data, filename):
 def minimal_pair_time_trials_over_n(n_values, mnt_patterns,
                                     n_loss_patterns=1000, max_weight=None, filename=None,
                                     metadata_filename=None,
-                                    pattern_filename_from_n=None): #This assumes not lost is qubit 0 and qubit -1! (last qubit)
+                                    pattern_filename_from_n=None,seed=0):
+    # Assumes the square crazy graph: n**2 + 2 qubits, input 0, output last.
+    # mnt_patterns[i] is (patterns, qubit_key) from build_and_xz_time_trials_over_n.
 
     if pattern_filename_from_n is None:
         pattern_filename_from_n = lambda n: 'loss_patterns_n%d.csv' % n
 
-    data = {'n_values':n_values,'av_t_min_per_n':[],'std_t_min_per_n':[]}
-    metadata = {'n_loss_patterns':n_loss_patterns,'max_weight':max_weight}
-    av_t_min_per_n=[]
-    std_t_min_per_n=[]
+    data = {'n_values': n_values, 'av_t_min_per_n': [], 'std_t_min_per_n': []}
+    metadata = {'n_loss_patterns': n_loss_patterns, 'max_weight': max_weight,'seed':seed}
+    av_t_min_per_n = []
+    std_t_min_per_n = []
+    if metadata_filename is not None:
+        dict_to_csv(metadata, metadata_filename)
     for i, n in enumerate(n_values):
 
-        XZ_patterns=mnt_patterns[i]
+        XZ_patterns, qubit_key = mnt_patterns[i]
 
-        if XZ_patterns==None:
-
+        if XZ_patterns is None:
             av_t_min_per_n.append('nan')
             std_t_min_per_n.append('nan')
-
             print('n=%d: min_pair_XZ_list_creation_time=nan '
-                '[upstream build timed out]' % n)
+                  '[upstream build timed out]' % n)
             continue
 
-        num_qubits = n**2+2
-        loss_patterns=sample_unique_loss_patterns(num_qubits, [0,num_qubits-1], n_loss_patterns, seed=0)
+        num_qubits = n**2 + 2
+        loss_patterns = sample_unique_loss_patterns(num_qubits, [0, num_qubits-1],
+                                                    n_loss_patterns, seed=seed)
         print(len(loss_patterns))
         save_loss_patterns(loss_patterns, pattern_filename_from_n(n))
         t_min = []
 
         for loss_pattern in loss_patterns:
             start_t = time()
-            res=search_for_mnt_pattern_for_given_loss(loss_pattern,XZ_patterns,max_weight) #this does not check now whether search was succesful or not
-            end_t=time()
-            t_min.append(end_t-start_t)
+            res = search_for_mnt_pattern_for_given_loss(loss_pattern, XZ_patterns,
+                                                        qubit_key, max_weight)
+            end_t = time()
+            t_min.append(end_t - start_t)
+
+        # Once per n, not once per loss pattern.
+        av_t_min_per_n.append(np.average(t_min))
+        std_t_min_per_n.append(np.std(t_min))
+        data['av_t_min_per_n'] = av_t_min_per_n
+        data['std_t_min_per_n'] = std_t_min_per_n
+
+        if filename is not None:
+            dict_to_csv(data, filename)
 
 
-            av_t_min_per_n.append(np.average(t_min))
-            std_t_min_per_n.append(np.std(t_min))
-
-            # print('n=%d: av_t_min=%s, std_t_min=%s' % (n, _fmt_t(np.average(t_min)),  _fmt_t(np.std(t_min))))
-
-            data['av_t_min_per_n']=av_t_min_per_n
-            data['std_t_min_per_n']=std_t_min_per_n
-
-            # if metadata_filename!=None:
-            #     dict_to_csv(metadata,metadata_filename)
-            if filename!=None:
-                dict_to_csv(data,filename)
 
     return data, metadata
 
