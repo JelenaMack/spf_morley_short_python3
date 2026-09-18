@@ -242,57 +242,39 @@ def time_xz_list_creation(psi, max_weight=0, reps=1):
 
 def build_and_xz_time_trials_over_n(channel, n_values, kwargs_from_n,
                                     xz_reps=1, max_weight=0, filename=None):
-
     """ For each n: builds ONE channel instance (capped by BUILD_TIMEOUT),
         then times XZ list creation on that same instance (capped by
         XZ_LIST_CREATION_TIMEOUT, repeated xz_reps times -- see
-        time_xz_list_creation). Prints one labeled line per n and writes
-        BOTH the build time and the XZ-list-creation time into ONE row of
-        ONE CSV.
+        time_xz_list_creation). Writes both times into one CSV row per n.
 
-        Returns (data, xz_list): xz_list can then be handed to minimum_time_trials
-
-        CSV columns: n, build_t, build_timed_out, XZ_list_creation_time_av,
-        XZ_list_creation_time_std, xz_reps_requested, xz_reps_done,
-        n_xz_timeouts. build_timed_out True means construction hit
-        BUILD_TIMEOUT, in which case the XZ_list_creation columns are NaN
-        (there's no instance to time). n_xz_timeouts counts individual XZ
-        list creation reps that hit XZ_LIST_CREATION_TIMEOUT (see
-        time_xz_list_creation for how that differs from a genuinely empty
-        result). """
-    psis = {}
+        Returns (data, xz_lists). xz_lists[i] is (patterns, qubit_key) for
+        n_values[i], or (None, None) if that build failed, so positions
+        stay aligned with n_values for minimal_pair_time_trials_over_n. """
     data = []
-    xz_lists=[]
+    xz_lists = []
     for n in n_values:
         psi, build_t = build_channel_with_timeout(channel, kwargs_from_n(n))
-        psis[n] = psi
         build_timed_out = psi is None
 
         if psi is None:
             xz_t_av, xz_t_std = float('nan'), float('nan')
             xz_reps_done, n_xz_timeouts = 0, 0
+            xz_lists.append((None, None))      # keep positions aligned
         else:
             xz_info = time_xz_list_creation(psi, max_weight=max_weight,
                                             reps=xz_reps)
             xz_t_av, xz_t_std = xz_info['mean'], xz_info['std']
             xz_reps_done = xz_info['reps']
             n_xz_timeouts = int(xz_info['timed_out'])
+            xz_lists.append((xz_info['patterns'], xz_info['key']))
 
         datum = [n, build_t, build_timed_out, xz_t_av, xz_t_std, xz_reps,
-                xz_reps_done, n_xz_timeouts]
+                 xz_reps_done, n_xz_timeouts]
         data.append(datum)
-        # print('n=%d: build_t=%s%s, XZ_list_creation_time=%s (+/- %s)%s'
-            #  % (n, _fmt_t(build_t), ' [BUILD TIMED OUT]' if build_timed_out
-            #     else '', _fmt_t(xz_t_av), _fmt_t(xz_t_std),
-            #     ' [%d/%d XZ reps timed out]' % (n_xz_timeouts, xz_reps)
-            #     if n_xz_timeouts else ''))
-
-        xz_lists.append((xz_info['patterns'], xz_info['key'])) #appending the list of all possible (X,Z pairs)
-
 
         if filename:
             export_dataset(data, filename,
-                        ['n', 'stabiliser_build_t', 'stabiliser_build_timed_out',
+                           ['n', 'stabiliser_build_t', 'stabiliser_build_timed_out',
                             'XZ_list_creation_time_av',
                             'XZ_list_creation_time_std', 'xz_reps_requested',
                             'xz_reps_done', 'n_xz_timeouts'])
@@ -568,7 +550,7 @@ def run_from_params(params):
                 .format(tag=tag, time_str = time_str),
             pattern_filename_from_n=lambda n, _t=tag:
                 params['filename_templates']['loss_patterns']
-                .format(tag=_t, n=n, time_str = time_str))
+                .format(tag=_t, n=n, time_str = time_str),seed=params['seed'])
 
     export_params(params, params['params_filename'].format(time_str = time_str))
 
@@ -602,10 +584,6 @@ if __name__ == '__main__':
         'build_timeout': 60000,    # seconds; None disables the cap
         'xz_reps':1,
         'xz_list_creation_timeout': None,  # seconds; None disables the cap
-        'mc_reps': 1,            # only exercised as a fallback in
-                                 # build_and_xz_time_trials_over_n; unused
-                                 # in the normal path this script takes
-        'workers': 1,            # only used together with mc_reps > 1 above
         'max_weight': None,         # None -> full search; e.g. 3 caps for larger n
         'seed': 0,               # seed for unique-loss-pattern sampling
         'n_loss_patterns': 5000,      # unique loss patterns sampled per n (capped
