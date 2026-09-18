@@ -464,7 +464,8 @@ def minimal_pair_time_trials_over_n(n_values, mnt_patterns,
             print('n=%d: min_pair_XZ_list_creation_time=nan '
                   '[upstream build timed out]' % n)
             continue
-
+        
+        assert qubit_key == list(range(n**2 + 1)), qubit_key
         num_qubits = n**2 + 2
         loss_patterns = sample_unique_loss_patterns(num_qubits, [0, num_qubits-1],
                                                     n_loss_patterns, seed=seed)
