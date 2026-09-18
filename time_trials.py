@@ -1,4 +1,4 @@
-# Import Python packages
+import csv
 import sys
 import csv
 import json
@@ -17,20 +17,16 @@ sys.path.append('..')
 from utils.utils import enablePrint, disablePrint, init_worker
 
 # Cross-platform timeout: thread interrupt fallback where SIGALRM is absent.
-try:
-    import _thread as _thr          # py3
-except ImportError:
-    import thread as _thr            # py2
+import _thread as _thr          # py3
+
 
 # Lazy range for sampling over potentially huge integer ranges (2**L loss
 # patterns): Python 3's range() is already lazy; Python 2's range() is not
 # and would eagerly build the whole list before random.sample even runs, so
 # use xrange there instead. Only used where the bound can get large -- see
 # sample_unique_loss_patterns.
-try:
-    _lazy_range = xrange            # py2
-except NameError:
-    _lazy_range = range             # py3
+
+_lazy_range = range             # py3
 
 # --- Let this import cleanly even without numba installed (only the CPU path is
 #     used). utils/combo_merge.py does `from numba import cuda, autojit` at
@@ -81,7 +77,7 @@ CHANNEL_REGISTRY = {
 
 # Seconds allowed for a single channel CONSTRUCTION; None disables the cap.
 # Use workers=1 (the default in the over_n drivers) when this is set.
-BUILD_TIMEOUT = 600
+BUILD_TIMEOUT = 60000
 
 # Seconds allowed for a single get_mnt_patterns call -- i.e. the search that
 # builds the list of valid (X,Z) measurement-pattern pairs, referred to
@@ -212,7 +208,7 @@ def time_xz_list_creation(psi, max_weight=0, reps=1):
         one, if any), timed_out (bool), n_patterns (from the last completed
         call), patterns and key (from the last completed call, for reuse
         e.g. finding the minimal-support pair without another call). """
-    
+
     disablePrint()
     try:
         ts = []
@@ -246,7 +242,7 @@ def time_xz_list_creation(psi, max_weight=0, reps=1):
 
 def build_and_xz_time_trials_over_n(channel, n_values, kwargs_from_n,
                                     xz_reps=1, max_weight=0, filename=None):
-    
+
     """ For each n: builds ONE channel instance (capped by BUILD_TIMEOUT),
         then times XZ list creation on that same instance (capped by
         XZ_LIST_CREATION_TIMEOUT, repeated xz_reps times -- see
@@ -285,21 +281,21 @@ def build_and_xz_time_trials_over_n(channel, n_values, kwargs_from_n,
         datum = [n, build_t, build_timed_out, xz_t_av, xz_t_std, xz_reps,
                 xz_reps_done, n_xz_timeouts]
         data.append(datum)
-        print('n=%d: build_t=%s%s, XZ_list_creation_time=%s (+/- %s)%s'
-             % (n, _fmt_t(build_t), ' [BUILD TIMED OUT]' if build_timed_out
-                else '', _fmt_t(xz_t_av), _fmt_t(xz_t_std),
-                ' [%d/%d XZ reps timed out]' % (n_xz_timeouts, xz_reps)
-                if n_xz_timeouts else ''))
-        
+        # print('n=%d: build_t=%s%s, XZ_list_creation_time=%s (+/- %s)%s'
+            #  % (n, _fmt_t(build_t), ' [BUILD TIMED OUT]' if build_timed_out
+            #     else '', _fmt_t(xz_t_av), _fmt_t(xz_t_std),
+            #     ' [%d/%d XZ reps timed out]' % (n_xz_timeouts, xz_reps)
+            #     if n_xz_timeouts else ''))
+
         xz_lists.append(xz_info['patterns']) #appending the list of all possible (X,Z pairs)
 
 
-    if filename:
-        export_dataset(data, filename,
-                       ['n', 'stabiliser_build_t', 'stabiliser_build_timed_out',
-                        'XZ_list_creation_time_av',
-                        'XZ_list_creation_time_std', 'xz_reps_requested',
-                        'xz_reps_done', 'n_xz_timeouts'])
+        if filename:
+            export_dataset(data, filename,
+                        ['n', 'stabiliser_build_t', 'stabiliser_build_timed_out',
+                            'XZ_list_creation_time_av',
+                            'XZ_list_creation_time_std', 'xz_reps_requested',
+                            'xz_reps_done', 'n_xz_timeouts'])
     return data, xz_lists
 
 
@@ -375,11 +371,11 @@ def qubit_index_map(psi):
 
 
 def sample_unique_loss_patterns(n_qubits, not_lost, n_patterns, seed=0):
- 
+
     all_qubits = [i for i in range(n_qubits)]
-    
+
     losable = [q for q in all_qubits if q not in not_lost]
- 
+
     L = len(losable)
     n_possible = 2 ** L
     k = min(n_patterns, n_possible)
@@ -396,10 +392,10 @@ def sample_unique_loss_patterns(n_qubits, not_lost, n_patterns, seed=0):
         loss_patterns.append(pattern)
 
     return loss_patterns
- 
- 
 
-def save_loss_patterns(patterns, index_map, filename):
+
+
+def save_loss_patterns(patterns, filename):
     """ Saves loss patterns to a CSV, one row per pattern: pattern_id
         followed by that pattern's canonical 0-based qubit indices (see
         qubit_index_map), padded with blanks to the longest pattern.
@@ -414,17 +410,18 @@ def save_loss_patterns(patterns, index_map, filename):
             for pid, p in enumerate(patterns)]
     export_dataset(rows, filename, header)
 
-    base, ext = (filename.rsplit('.', 1) + ['csv'])[:2]
-    map_filename = '%s_qubit_index_map.%s' % (base, ext)
-    map_rows = [[q, i] for q, i in index_map.items()]
-    export_dataset(map_rows, map_filename,
-                   ['native_qubit_label', 'canonical_index'])
+    # base, ext = (filename.rsplit('.', 1) + ['csv'])[:2]
+    # map_filename = '%s_qubit_index_map.%s' % (base, ext)
+    # # map_rows = [[q, i] for q, i in index_map.items()]
+    # map_rows = []
+    # export_dataset(map_rows, map_filename,
+    #                ['native_qubit_label', 'canonical_index'])
 
 def search_for_mnt_pattern_for_given_loss(loss_pattern,mnt_patterns,max_weight=None):
 
     if max_weight==None:
-        max_weight= max(mnt_patterns) #maximum weight that is given in mnt_patterns. Note that mnt_patterns is a dictionary 
-        #where the keys are the support sizes. 
+        max_weight= max(mnt_patterns) #maximum weight that is given in mnt_patterns. Note that mnt_patterns is a dictionary
+        #where the keys are the support sizes.
     L = set(loss_pattern)
 
     result = None
@@ -436,12 +433,10 @@ def search_for_mnt_pattern_for_given_loss(loss_pattern,mnt_patterns,max_weight=N
         for pattern in mnt_patterns[key]:
             if not L.intersection(pattern):
                 return [key, pattern]
-                
+
     return result
 
-import csv
 
-import csv
 
 def dict_to_csv(data, filename):
     keys = list(data.keys())
@@ -475,17 +470,18 @@ def minimal_pair_time_trials_over_n(n_values, mnt_patterns,
         XZ_patterns=mnt_patterns[i]
 
         if XZ_patterns==None:
-             
+
             av_t_min_per_n.append('nan')
             std_t_min_per_n.append('nan')
-             
+
             print('n=%d: min_pair_XZ_list_creation_time=nan '
                 '[upstream build timed out]' % n)
             continue
- 
 
-        loss_patterns=sample_unique_loss_patterns(n, [0,n-1], n_loss_patterns, seed=0)
-
+        num_qubits = n**2+2
+        loss_patterns=sample_unique_loss_patterns(num_qubits, [0,num_qubits-1], n_loss_patterns, seed=0)
+        print(len(loss_patterns))
+        save_loss_patterns(loss_patterns, pattern_filename_from_n(n))
         t_min = []
 
         for loss_pattern in loss_patterns:
@@ -495,19 +491,19 @@ def minimal_pair_time_trials_over_n(n_values, mnt_patterns,
             t_min.append(end_t-start_t)
 
 
-        av_t_min_per_n.append(np.average(t_min))
-        std_t_min_per_n.append(np.std(t_min))
+            av_t_min_per_n.append(np.average(t_min))
+            std_t_min_per_n.append(np.std(t_min))
 
-        print('n=%d: av_t_min=%s, std_t_min=%s' % (n, _fmt_t(np.average(t_min)),  _fmt_t(np.std(t_min))))
+            # print('n=%d: av_t_min=%s, std_t_min=%s' % (n, _fmt_t(np.average(t_min)),  _fmt_t(np.std(t_min))))
 
-    data['av_t_min_per_n']=av_t_min_per_n
-    data['std_t_min_per_n']=std_t_min_per_n
+            data['av_t_min_per_n']=av_t_min_per_n
+            data['std_t_min_per_n']=std_t_min_per_n
 
-    if metadata_filename!=None:
-        dict_to_csv(metadata,metadata_filename)
-    if filename!=None:
-        dict_to_csv(data,filename)
-        
+            # if metadata_filename!=None:
+            #     dict_to_csv(metadata,metadata_filename)
+            if filename!=None:
+                dict_to_csv(data,filename)
+
     return data, metadata
 
 
@@ -516,8 +512,8 @@ def channel_build_time_trial_scan(channel, variables, consts, mc_reps,
                                   filename=None, workers=1):
     """ Gets the average build time for channel over vars mesh. """
     data = []
-    print(consts)
-    print(variables)
+    # print(consts)
+    # print(variables)
     var_names = list(variables.keys())
     var_mesh = list(it.product(*variables.values()))
     for var_set in var_mesh:
@@ -550,21 +546,23 @@ def run_from_params(params):
         kwargs_from_n = lambda n, _kbn=kwargs_by_n: _kbn[str(n)] \
             if str(n) in _kbn else _kbn[n]
 
+        print(kwargs_by_n)
+        print(kwargs_from_n)
         # Builds ONE instance per n, times its construction AND its XZ list
         # creation, prints a labeled line per n, and saves both into ONE
         # file. psis is then reused below for the minimal-pair-under-loss
         # timing, so the channel is never constructed twice for the same n.
-        print('=== %s: building + timing XZ list creation ===' % tag)
+        # print('=== %s: building + timing XZ list creation ===' % tag)
         data, xz_lists = build_and_xz_time_trials_over_n(
             channel, params['n_values'], kwargs_from_n,
             xz_reps=params['xz_reps'], max_weight=params['max_weight'],
             filename=params['filename_templates']['build_and_xz_time']
                 .format(tag=tag, time_str = time_str))
 
-        print('=== %s: minimal weight (X,Z) pair over %d unique loss patterns '
-             '(reusing built instances) ===' % (tag, params['n_loss_patterns']))
+        # print('=== %s: minimal weight (X,Z) pair over %d unique loss patterns '
+        #      '(reusing built instances) ===' % (tag, params['n_loss_patterns']))
         minimal_pair_time_trials_over_n(
-             params['n_values'], xz_lists, 
+             params['n_values'], xz_lists,
             n_loss_patterns=params['n_loss_patterns'], max_weight=params['max_weight'],
             filename=params['filename_templates']['min_pair_time']
                 .format(tag=tag, time_str = time_str),
@@ -587,11 +585,8 @@ if __name__ == '__main__':
     data_directory = base_dir / "time_data" / f"{date_str}"
     data_directory.mkdir(parents=True, exist_ok=True)
 
-    n_values = [2,3,4,5,6]
+    n_values = [1,2,3,4]
 
-    # (tag, channel_name, kwargs_from_n formula, input_qubit) -- the formula
-    # is evaluated once, right here, into a plain {n: kwargs} dict per
-    # family; nothing below this block refers to it as a function again.
     family_specs = [
         ('crazy', 'CrazyGraphChannel',
          lambda n: {'width': n, 'length': n}, 0),
@@ -599,21 +594,23 @@ if __name__ == '__main__':
         #  lambda n: {'width': n, 'length': n}, 0),
         # ('hex', 'HexagonalLatticeChannel',
         #  lambda n: {'width': n, 'length': n}, 0),
-        ('tri', 'TriangularLatticeChannel',
-         lambda n: {'width': n, 'length': n}, 0),
+        # ('tri', 'TriangularLatticeChannel',
+        #  lambda n: {'width': n, 'length': n}, 0),
         # ('tree', 'TreeToTreeChannel',
         #  lambda n: {'branches': 2, 'depth': n}, 0),
     ]
 
     params = {
-        'build_timeout': 6000,    # seconds; None disables the cap
+        'build_timeout': 60000,    # seconds; None disables the cap
         'xz_reps':1,
         'xz_list_creation_timeout': None,  # seconds; None disables the cap
-        'mc_reps': 1,             
+        'mc_reps': 1,            # only exercised as a fallback in
+                                 # build_and_xz_time_trials_over_n; unused
+                                 # in the normal path this script takes
         'workers': 1,            # only used together with mc_reps > 1 above
         'max_weight': None,         # None -> full search; e.g. 3 caps for larger n
         'seed': 0,               # seed for unique-loss-pattern sampling
-        'n_loss_patterns': 1000,      # unique loss patterns sampled per n (capped
+        'n_loss_patterns': 5000,      # unique loss patterns sampled per n (capped
                                  # if fewer than 1000 exist for a given n)
         'n_values': n_values,
         'families': [
@@ -634,7 +631,5 @@ if __name__ == '__main__':
         'params_filename': str(data_directory)+'/{time_str}_run_params.json',
     }
 
+    # print(params)
     run_from_params(params)
-
-
- 
