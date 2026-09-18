@@ -271,6 +271,12 @@ def build_and_xz_time_trials_over_n(channel, n_values, kwargs_from_n,
         datum = [n, build_t, build_timed_out, xz_t_av, xz_t_std, xz_reps,
                  xz_reps_done, n_xz_timeouts]
         data.append(datum)
+        print('n=%d: build_t=%s%s, XZ_list_creation_time=%s (+/- %s)%s'
+              % (n, _fmt_t(build_t),
+                 ' [BUILD TIMED OUT]' if build_timed_out else '',
+                 _fmt_t(xz_t_av), _fmt_t(xz_t_std),
+                 ' [%d/%d XZ reps timed out]' % (n_xz_timeouts, xz_reps)
+                 if n_xz_timeouts else ''))
 
         if filename:
             export_dataset(data, filename,
@@ -462,7 +468,7 @@ def minimal_pair_time_trials_over_n(n_values, mnt_patterns,
         num_qubits = n**2 + 2
         loss_patterns = sample_unique_loss_patterns(num_qubits, [0, num_qubits-1],
                                                     n_loss_patterns, seed=seed)
-        print(len(loss_patterns))
+      
         save_loss_patterns(loss_patterns, pattern_filename_from_n(n))
         t_min = []
 
@@ -478,6 +484,10 @@ def minimal_pair_time_trials_over_n(n_values, mnt_patterns,
         std_t_min_per_n.append(np.std(t_min))
         data['av_t_min_per_n'] = av_t_min_per_n
         data['std_t_min_per_n'] = std_t_min_per_n
+
+        print('n=%d: %d loss patterns, av_t_min=%s (+/- %s)'
+              % (n, len(loss_patterns), _fmt_t(av_t_min_per_n[-1]),
+                 _fmt_t(std_t_min_per_n[-1])))
 
         if filename is not None:
             dict_to_csv(data, filename)
@@ -526,8 +536,6 @@ def run_from_params(params):
         kwargs_from_n = lambda n, _kbn=kwargs_by_n: _kbn[str(n)] \
             if str(n) in _kbn else _kbn[n]
 
-        print(kwargs_by_n)
-        print(kwargs_from_n)
         # Builds ONE instance per n, times its construction AND its XZ list
         # creation, prints a labeled line per n, and saves both into ONE
         # file. psis is then reused below for the minimal-pair-under-loss
@@ -565,7 +573,7 @@ if __name__ == '__main__':
     data_directory = base_dir / "time_data" / f"{date_str}"
     data_directory.mkdir(parents=True, exist_ok=True)
 
-    n_values = [1,2,3,4]
+    n_values = [2,3,4]
 
     family_specs = [
         ('crazy', 'CrazyGraphChannel',
